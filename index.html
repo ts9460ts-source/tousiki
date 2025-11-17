@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>三角比の値から角度 タイムアタック</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap');
+        
+        body { font-family: 'Noto Sans JP', sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background: linear-gradient(135deg, #c3e0fc 0%, #fce1ec 100%); color: #333; }
+        #app-container { width: 90%; max-width: 600px; background-color: white; padding: 30px; border-radius: 20px; box-shadow: 0 8px 30px rgba(0,0,0,0.12); text-align: center; }
+        h1 { color: #d81b60; border-bottom: 3px solid #d81b60; padding-bottom: 10px; margin-top: 0; font-size: 1.8em; }
+        
+        #start-screen { margin: 30px 0; }
+        .mode-btn { padding: 12px 20px; font-size: 1.1em; margin: 5px; cursor: pointer; border: none; border-radius: 10px; background-color: #4CAF50; color: white; transition: transform 0.2s, box-shadow 0.2s; font-weight: bold; }
+        #ranking-link { text-decoration: none; color: white; background-color: #ff9800; }
+        
+        #status-bar { display: flex; justify-content: space-around; margin-bottom: 20px; font-size: 1.3em; font-weight: bold; }
+        #question-container { margin: 25px 0; padding: 25px; background-color: #fce4ec; border: 2px solid #f8bbd0; border-radius: 15px; }
+        #question-text { font-size: 2.8em; font-weight: bold; color: #880e4f; }
+        #choices-container { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
+        .choice-btn { padding: 18px; font-size: 1.3em; font-weight: bold; cursor: pointer; border: 2px solid #ad1457; background-color: #fff; color: #ad1457; border-radius: 12px; transition: all 0.2s ease; min-height: 70px; }
+        .choice-btn:hover:not(:disabled) { background-color: #ad1457; color: #fff; }
+        .choice-btn.correct { background-color: #4CAF50; color: white; border-color: #4CAF50; transform: scale(1.05); }
+        .choice-btn.wrong { background-color: #f44336; color: white; border-color: #f44336; }
+
+        #result-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 100; }
+        #result-content { background-color: white; padding: 30px 40px; border-radius: 20px; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
+        #result-buttons { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
+        #player-nickname { padding: 10px; font-size: 1em; margin: 15px 0; border: 2px solid #ccc; border-radius: 8px; width: 80%; }
+        #submit-score-btn, #back-to-start-btn { padding: 12px 20px; font-size: 1.0em; cursor: pointer; border: none; border-radius: 8px; font-weight: bold; }
+        #submit-score-btn { background-color: #4CAF50; color: white; }
+        #back-to-start-btn { background-color: #607d8b; color: white; }
+        
+        /* --- 追加：フルコンボ演出 --- */
+        #full-combo-effect { display: none; font-size: 3.5em; font-weight: bold; color: #ffeb3b; text-shadow: 0 0 5px #fff, 0 0 10px #fff, 0 0 15px #ffc107, 0 0 20px #ffc107, 0 0 25px #ffc107; animation: glow 1.5s ease-in-out infinite alternate; margin-bottom: 15px; }
+        @keyframes glow { from { transform: scale(1); } to { transform: scale(1.1); text-shadow: 0 0 10px #fff, 0 0 20px #ff9800, 0 0 30px #ff9800; } }
+    </style>
+</head>
+<body>
+    <div id="app-container">
+        <h1>三角比の角度を求めよ！ タイムアタック</h1>
+        <div id="start-screen">
+            <p style="font-size: 1.2em;">モードを選んでください</p>
+            <div>
+                <button class="mode-btn" onclick="startGame(30)">30秒</button>
+                <button class="mode-btn" onclick="startGame(60)">60秒</button>
+                <button class="mode-btn" onclick="startGame(90)">90秒</button>
+            </div>
+            <a id="ranking-link" class="mode-btn" href="ranking.html" target="_blank" style="margin-top: 15px; display: inline-block;">ランキング</a>
+        </div>
+        <div id="game-area" style="display: none;">
+            <div id="status-bar">
+                <div id="timer"></div>
+                <div id="score"></div>
+                <div id="combo"></div> </div>
+            <div id="question-container">
+                <p style="margin: 0 0 10px 0; color: #c2185b;">この方程式を満たす角度θは？</p>
+                <div id="question-text"></div>
+            </div>
+            <div id="choices-container"></div>
+        </div>
+    </div>
+    <div id="result-modal">
+        <div id="result-content">
+            <div id="full-combo-effect">Full Combo! 🎉</div> <h2>ゲーム終了！</h2>
+            <p style="font-size:1.2em;">最終スコア: <span id="final-score" style="font-weight:bold; font-size:1.5em;"></span></p>
+            <p>正解数: <span id="correct-count"></span></p>
+            <input type="text" id="player-nickname" placeholder="ニックネームを入力">
+            <div id="result-buttons">
+                <button id="submit-score-btn">スコアを記録</button>
+                <button id="back-to-start-btn">最初に戻る</button>
+            </div>
+            <p id="submit-status" style="margin-top:10px;"></p>
+        </div>
+    </div>
+<script>
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbw2TRen56mqhbjvTvQgfKqSS5mHeRG-18ObpHUEufEwzUbPjG9wEygYZbK7kHcVfcxV/exec';
+
+const startScreen = document.getElementById('start-screen');
+const gameArea = document.getElementById('game-area');
+const timerEl = document.getElementById('timer');
+const scoreEl = document.getElementById('score');
+const comboEl = document.getElementById('combo'); // --- 追加：コンボ表示 ---
+const questionTextEl = document.getElementById('question-text');
+const choicesContainer = document.getElementById('choices-container');
+const resultModal = document.getElementById('result-modal');
+const finalScoreEl = document.getElementById('final-score');
+const correctCountEl = document.getElementById('correct-count');
+const playerNicknameInput = document.getElementById('player-nickname');
+const submitScoreBtn = document.getElementById('submit-score-btn');
+const backToStartBtn = document.getElementById('back-to-start-btn');
+const submitStatusEl = document.getElementById('submit-status');
+const fullComboEffect = document.getElementById('full-combo-effect'); // --- 追加：フルコンボ演出 ---
+
+// --- 修正点：解答なしの値を分数表記に変更 ---
+const masterProblems = [
+    { func: 'sin', value: '0', solutions: [0, 180], answerStr: '0°, 180°' }, { func: 'sin', value: '\\frac{1}{2}', solutions: [30, 150], answerStr: '30°, 150°' }, { func: 'sin', value: '\\frac{1}{\\sqrt{2}}', solutions: [45, 135], answerStr: '45°, 135°' }, { func: 'sin', value: '\\frac{\\sqrt{3}}{2}', solutions: [60, 120], answerStr: '60°, 120°' }, { func: 'sin', value: '1', solutions: [90], answerStr: '90°' }, { func: 'cos', value: '1', solutions: [0], answerStr: '0°' }, { func: 'cos', value: '\\frac{\\sqrt{3}}{2}', solutions: [30], answerStr: '30°' }, { func: 'cos', value: '\\frac{1}{2}', solutions: [60], answerStr: '60°' }, { func: 'cos', value: '0', solutions: [90], answerStr: '90°' }, { func: 'cos', value: '-\\frac{1}{2}', solutions: [120], answerStr: '120°' }, { func: 'cos', value: '-\\frac{1}{\\sqrt{2}}', solutions: [135], answerStr: '135°' }, { func: 'cos', value: '-\\frac{\\sqrt{3}}{2}', solutions: [150], answerStr: '150°' }, { func: 'cos', value: '-1', solutions: [180], answerStr: '180°' }, { func: 'tan', value: '0', solutions: [0, 180], answerStr: '0°, 180°' }, { func: 'tan', value: '\\frac{1}{\\sqrt{3}}', solutions: [30], answerStr: '30°' }, { func: 'tan', value: '1', solutions: [45], answerStr: '45°' }, { func: 'tan', value: '\\sqrt{3}', solutions: [60], answerStr: '60°' }, { func: 'tan', value: '-\\sqrt{3}', solutions: [120], answerStr: '120°' }, { func: 'tan', value: '-1', solutions: [135], answerStr: '135°' }, { func: 'tan', value: '-\\frac{1}{\\sqrt{3}}', solutions: [150], answerStr: '150°' },
+    { func: 'sin', value: '2', solutions: [], answerStr: '解答なし' },
+    { func: 'cos', value: '-\\frac{3}{2}', solutions: [], answerStr: '解答なし' }
+];
+
+let currentProblem = {};
+let score = 0, timeLeft = 0, timer, correctAnswers = 0, currentGameMode = 0;
+let combo = 0; // --- 追加：コンボ ---
+let hasMissed = false; // --- 追加：ミスしたかどうかのフラグ ---
+
+function startGame(duration) {
+    startScreen.style.display = 'none';
+    gameArea.style.display = 'block';
+    score = 0;
+    correctAnswers = 0;
+    combo = 0; // --- 追加：コンボリセット ---
+    hasMissed = false; // --- 追加：ミスフラグリセット ---
+    timeLeft = duration;
+    currentGameMode = duration;
+    updateHeader();
+    generateProblem();
+    startTimer();
+}
+
+function startTimer() {
+    timer = setInterval(() => {
+        timeLeft--;
+        updateHeader();
+        if (timeLeft <= 0) {
+            clearInterval(timer);
+            endGame();
+        }
+    }, 1000);
+}
+
+function updateHeader() {
+    timerEl.textContent = `Time: ${timeLeft}`;
+    scoreEl.textContent = `Score: ${score}`;
+    comboEl.textContent = `Combo: ${combo}`; // --- 追加：コンボ表示更新 ---
+}
+
+function generateProblem() {
+    currentProblem = masterProblems[Math.floor(Math.random() * masterProblems.length)];
+    questionTextEl.innerHTML = `$\\${currentProblem.func} \\theta = ${currentProblem.value}$`;
+    
+    const correctAnswer = currentProblem.answerStr;
+    const wrongChoices = new Set();
+    if (currentProblem.solutions.length > 1) {
+        wrongChoices.add(`${currentProblem.solutions[0]}°`);
+        wrongChoices.add(`${currentProblem.solutions[1]}°`);
+    }
+    const allAnswers = masterProblems.map(p => p.answerStr);
+    allAnswers.push('解答なし');
+    while (wrongChoices.size < 3) {
+        const randomAnswer = allAnswers[Math.floor(Math.random() * allAnswers.length)];
+        if (randomAnswer !== correctAnswer) wrongChoices.add(randomAnswer);
+    }
+    const choices = [correctAnswer, ...Array.from(wrongChoices)].sort(() => Math.random() - 0.5);
+
+    choicesContainer.innerHTML = '';
+    choices.forEach(choiceStr => {
+        const btn = document.createElement('button');
+        btn.className = 'choice-btn';
+        btn.textContent = choiceStr;
+        btn.onclick = () => checkAnswer(choiceStr, btn);
+        choicesContainer.appendChild(btn);
+    });
+    
+    renderMathInElement(gameArea, { delimiters: [ {left: "$", right: "$", display: false} ] });
+}
+
+function checkAnswer(selectedAnswer, btn) {
+    Array.from(choicesContainer.children).forEach(b => b.disabled = true);
+    const isCorrect = selectedAnswer === currentProblem.answerStr;
+
+    if (isCorrect) {
+        btn.classList.add('correct');
+        combo++; // --- 追加：コンボ加算 ---
+        score += 100 + (combo * 10); // --- 追加：コンボボーナス ---
+        correctAnswers++;
+    } else {
+        btn.classList.add('wrong');
+        combo = 0; // --- 追加：コンボリセット ---
+        hasMissed = true; // --- 追加：ミスフラグを立てる ---
+        Array.from(choicesContainer.children).forEach(b => {
+            if (b.textContent === currentProblem.answerStr) b.classList.add('correct');
+        });
+    }
+    updateHeader();
+    setTimeout(() => {
+        if (timeLeft > 0) generateProblem();
+    }, 1200);
+}
+
+function endGame() {
+    gameArea.style.display = 'none';
+    finalScoreEl.textContent = score;
+    correctCountEl.textContent = correctAnswers;
+    
+    // --- 追加：フルコンボ判定 ---
+    if (!hasMissed && correctAnswers > 0) {
+        fullComboEffect.style.display = 'block';
+    } else {
+        fullComboEffect.style.display = 'none';
+    }
+    
+    resultModal.style.display = 'flex';
+}
+
+function submitScore() {
+    const playerNickname = playerNicknameInput.value.trim();
+    if (playerNickname === '') { alert('ニックネームを入力してください。'); return; }
+    submitScoreBtn.disabled = true;
+    submitStatusEl.textContent = '送信中...';
+    fetch(GAS_URL, {
+        method: 'POST', mode: 'no-cors',
+        body: JSON.stringify({ name: playerNickname, score: score, mode: `${currentGameMode}s` }),
+    }).then(() => {
+        submitStatusEl.textContent = '記録しました！';
+        setTimeout(() => {
+            resultModal.style.display = 'none';
+            startScreen.style.display = 'block';
+            submitStatusEl.textContent = '';
+            submitScoreBtn.disabled = false;
+        }, 2000);
+    }).catch(error => {
+        submitStatusEl.textContent = 'エラーが発生しました。';
+        submitScoreBtn.disabled = false;
+    });
+}
+
+backToStartBtn.addEventListener('click', () => {
+    resultModal.style.display = 'none';
+    startScreen.style.display = 'block';
+});
+submitScoreBtn.addEventListener('click', submitScore);
+
+// 起動時にKaTeXを一度レンダリング
+document.addEventListener('DOMContentLoaded', function() {
+    renderMathInElement(document.body, {
+        delimiters: [ {left: "$", right: "$", display: false} ]
+    });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ランキング | 三角比から角度！</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap');
+        body { font-family: 'Noto Sans JP', sans-serif; display: flex; justify-content: center; padding-top: 40px; background-color: #f0f7ff; color: #333; }
+        #ranking-container { width: 90%; max-width: 600px; background-color: white; padding: 25px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); text-align: center; }
+        h1 { color: #d4af37; padding-bottom: 10px; margin-top: 0; }
+        #mode-selector { margin: 15px 0; }
+        .rank-mode-btn { padding: 10px 18px; font-size: 1em; margin: 0 5px; cursor: pointer; border: 2px solid #ad1457; background-color: #fff; color: #ad1457; border-radius: 8px; font-weight: bold; transition: all 0.2s ease; }
+        .rank-mode-btn.active, .rank-mode-btn:hover { background-color: #ad1457; color: white; }
+        #ranking-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        #ranking-table th, #ranking-table td { padding: 12px; border-bottom: 1px solid #ddd; }
+        #ranking-table th { background-color: #d81b60; color: white; }
+        #ranking-table tr:nth-child(even) { background-color: #f2f2f2; }
+        .rank-1 { font-weight: bold; color: #d4af37; } .rank-2 { font-weight: bold; color: #c0c0c0; } .rank-3 { font-weight: bold; color: #cd7f32; }
+        #back-link { display: inline-block; margin-top: 20px; padding: 12px 25px; font-size: 1.2em; cursor: pointer; border: none; border-radius: 8px; background-color: #607d8b; color: white; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <div id="ranking-container">
+        <h1>🏆 ランキング TOP 10 🏆</h1>
+        <div id="mode-selector">
+            <button class="rank-mode-btn" data-mode="30s">30秒</button>
+            <button class="rank-mode-btn active" data-mode="60s">60秒</button>
+            <button class="rank-mode-btn" data-mode="90s">90秒</button>
+        </div>
+        <div id="loading">ランキングを読み込み中...</div>
+        <table id="ranking-table" style="display:none;">
+            <thead><tr><th>順位</th><th>ニックネーム</th><th>スコア</th><th>日付</th></tr></thead>
+            <tbody id="ranking-body"></tbody>
+        </table>
+        <a id="back-link" href="index.html">ゲームに戻る</a>
+    </div>
+<script>
+// --- 設定項目 ---
+// index.htmlと同じウェブアプリのURLを貼り付け
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbw2TRen56mqhbjvTvQgfKqSS5mHeRG-18ObpHUEufEwzUbPjG9wEygYZbK7kHcVfcxV/exec';
+// --- 設定はここまで ---
+
+let allData = [];
+const loadingEl = document.getElementById('loading');
+const tableEl = document.getElementById('ranking-table');
+const tbodyEl = document.getElementById('ranking-body');
+const modeSelector = document.getElementById('mode-selector');
+
+window.onload = function() {
+    fetch(GAS_URL)
+        .then(response => response.json())
+        .then(data => {
+            allData = data;
+            displayRanking('60s'); // 初期表示は60秒モード
+            loadingEl.style.display = 'none';
+            tableEl.style.display = 'table';
+        })
+        .catch(error => {
+            loadingEl.textContent = 'ランキングの読み込みに失敗しました。';
+        });
+};
+
+modeSelector.addEventListener('click', (e) => {
+    if (e.target.tagName === 'BUTTON') {
+        document.querySelectorAll('.rank-mode-btn').forEach(btn => btn.classList.remove('active'));
+        e.target.classList.add('active');
+        displayRanking(e.target.dataset.mode);
+    }
+});
+
+function displayRanking(mode) {
+    tbodyEl.innerHTML = '';
+    const filteredData = allData.filter(row => row[3] === mode);
+    filteredData.sort((a, b) => b[2] - a[2]);
+    const top10 = filteredData.slice(0, 10);
+
+    if (top10.length === 0) {
+        tbodyEl.innerHTML = `<tr><td colspan="4">このモードの記録はまだありません。</td></tr>`;
+        return;
+    }
+
+    top10.forEach((row, index) => {
+        const tr = document.createElement('tr');
+        const rank = index + 1;
+        let rankClass = '';
+        if (rank === 1) rankClass = 'rank-1';
+        if (rank === 2) rankClass = 'rank-2';
+        if (rank === 3) rankClass = 'rank-3';
+        const formattedDate = new Date(row[0]).toLocaleString('ja-JP', { year: 'numeric', month: 'short', day: 'numeric' });
+        tr.innerHTML = `<td class="${rankClass}">${rank}</td><td>${escapeHTML(row[1])}</td><td>${row[2]}</td><td>${formattedDate}</td>`;
+        tbodyEl.appendChild(tr);
+    });
+}
+function escapeHTML(str) { return String(str).replace(/[&<>"']/g, match => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[match]); }
+</script>
+</body>
+</html>
